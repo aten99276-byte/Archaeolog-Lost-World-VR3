@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Археолог — Затерянный мир VR</title>
+
+<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    background: #151b16;
+}
+
+#intro {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #f5e6c9;
+    padding: 25px;
+    background:
+        linear-gradient(#111b16cc,#17150eeF),
+        radial-gradient(ellipse at center,#786044,#17231b);
+}
+
+#intro h1 {
+    font-size: clamp(30px,5vw,58px);
+    color: #e4bd7b;
+    text-shadow: 0 3px 12px #000;
+}
+
+#intro p {
+    max-width: 650px;
+    line-height: 1.7;
+    font-size: 17px;
+}
+
+button {
+    padding: 14px 25px;
+    border: 1px solid #d4b178;
+    background: #78512b;
+    color: white;
+    font-size: 17px;
+    cursor: pointer;
+    border-radius: 7px;
+}
+
+button:hover { background: #a4753c; }
+
+#hud {
+    position: fixed;
+    z-index: 5;
+    top: 12px;
+    left: 12px;
+    width: min(340px, calc(100vw - 24px));
+    padding: 14px;
+    color: #f8e8c9;
+    background: #171b17dd;
+    border: 1px solid #ad8b55;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+#hud h3 {
+    margin: 0 0 8px;
+    color: #e4bd7b;
+}
+
+#progress {
+    height: 9px;
+    background: #444;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 9px 0;
+}
+
+#progressFill {
+    height: 100%;
+    width: 0%;
+    background: #d3a452;
+}
+
+#message {
+    position: fixed;
+    z-index: 8;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    background: #171b17ee;
+    border: 1px solid #c9a66a;
+    border-radius: 8px;
+    color: #fff0d0;
+    padding: 12px 18px;
+    text-align: center;
+    width: min(500px, calc(100vw - 30px));
+    pointer-events: none;
+}
+
+#info {
+    display: none;
+    position: fixed;
+    z-index: 15;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    width: min(460px, calc(100vw - 30px));
+    max-height: 75vh;
+    overflow-y: auto;
+    padding: 22px;
+    background: #211c15f5;
+    color: #f5e6c9;
+    border: 2px solid #c6a16a;
+    border-radius: 10px;
+    text-align: center;
+}
+
+#info h2 { color: #e4bd7b; }
+
+#info p {
+    line-height: 1.6;
+}
+
+#info button { margin-top: 10px; }
+
+#crosshair {
+    position: fixed;
+    z-index: 4;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border: 1px solid white;
+    border-radius: 50%;
+    pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="intro">
+    <h1>АРХЕОЛОГ: ЗАТЕРЯННЫЙ МИР</h1>
+    <p>
+        Ты — археолог, которому предстоит исследовать забытый
+        древний город. Изучи руины, найди потерянные артефакты,
+        узнай историю древних людей и восстанови тайны прошлого.
+    </p>
+    <p>
+        Управление: W A S D — движение, мышь — обзор,
+        нажми на найденный предмет, чтобы изучить его.
+    </p>
+    <button onclick="startGame()">НАЧАТЬ ЭКСПЕДИЦИЮ</button>
+</div>
+
+<div id="hud">
+    <h3>АРХЕОЛОГИЧЕСКАЯ ЭКСПЕДИЦИЯ</h3>
+    <div id="task">Задание: исследуй древний город</div>
+    <div id="progress"><div id="progressFill"></div></div>
+    <div id="count">Найдено предметов: 0 / 5</div>
+    <div id="status">Экспедиция началась</div>
+</div>
+
+<div id="crosshair"></div>
+
+<div id="message">
+    Исследуй территорию и ищи древние находки.
+</div>
+
+<div id="info">
+    <h2 id="infoTitle">Находка</h2>
+    <p id="infoText"></p>
+    <button onclick="closeInfo()">Продолжить исследование</button>
+</div>
+
+<a-scene
+    id="world"
+    background="color: #9ba99a"
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true"
+    shadow="type: pcfsoft"
+    fog="type: exponential; color: #899486; density: 0.004"
+    vr-mode-ui="enabled: true">
+
+    <!-- СВЕТ -->
+    <a-light type="ambient"
+             color="#d0d2bd"
+             intensity="0.75"></a-light>
+
+    <a-light type="directional"
+             color="#ffe1ae"
+             intensity="1.8"
+             position="-20 35 -15"
+             cast-shadow="true"></a-light>
+
+    <a-light type="hemisphere"
+             color="#d9e6dc"
+             groundColor="#58452e"
+             intensity="0.5"></a-light>
+
+    <!-- НЕБО -->
+    <a-sky color="#8b9e99"></a-sky>
+
+    <!-- ОКРУЖЕНИЕ -->
+    <a-entity id="terrain"></a-entity>
+    <a-entity id="mountains"></a-entity>
+    <a-entity id="forest"></a-entity>
+    <a-entity id="ruins"></a-entity>
+    <a-entity id="artifacts"></a-entity>
+
+    <!-- ДРЕВНЯЯ ДОРОГА -->
+    <a-plane
+        position="0 0.025 -12"
+        rotation="-90 0 0"
+        width="7"
+        height="65"
+        color="#a18a65">
+    </a-plane>
+
+    <!-- ЦЕНТРАЛЬНЫЙ ХРАМ -->
+    <a-box
+        position="0 3 -34"
+        width="24"
+        height="6"
+        depth="15"
+        color="#a48b69"
+        shadow="cast: true">
+    </a-box>
+
+    <!-- ТЁМНЫЙ ВХОД -->
+    <a-box
+        position="0 2.1 -26.3"
+        width="5"
+        height="4.2"
+        depth="0.3"
+        color="#30291f">
+    </a-box>
+
+    <!-- КАМЕРА И УПРАВЛЕНИЕ -->
+    <a-entity id="player" position="0 0 0">
+        <a-camera
+            id="camera"
+            position="0 1.65 0"
+            wasd-controls="acceleration: 24"
+            look-controls="pointerLockEnabled: false"
+            cursor="rayOrigin: mouse; fuse: false"
+            raycaster="objects: .interactable; far: 7">
+        </a-camera>
+    </a-entity>
+
+    <!-- VR-КОНТРОЛЛЕРЫ -->
+    <a-entity
+        laser-controls="hand: left"
+        raycaster="objects: .interactable; far: 7">
+    </a-entity>
+
+    <a-entity
+        laser-controls="hand: right"
+        raycaster="objects: .interactable; far: 7">
+    </a-entity>
+
+</a-scene>
+
+<script>
+const scene = document.querySelector("#world");
+const terrain = document.querySelector("#terrain");
+const mountains = document.querySelector("#mountains");
+const forest = document.querySelector("#forest");
+const ruins = document.querySelector("#ruins");
+const artifacts = document.querySelector("#artifacts");
+
+let collected = [];
+let total = 5;
+let gameStarted = false;
+
+// СОЗДАНИЕ ЭЛЕМЕНТОВ
+
+function create(tag, parent, attrs) {
+    const el = document.createElement(tag);
+
+    for (const key in attrs) {
+        el.setAttribute(key, attrs[key]);
+    }
+
+    parent.appendChild(el);
+    return el;
+}
+
+function box(parent, position, scale, color) {
+    return create("a-box", parent, {
+        position,
+        scale,
+        color,
+        shadow: "cast: true; receive: true"
+    });
+}
+
+function sphere(parent, position, scale, color) {
+    return create("a-sphere", parent, {
+        position,
+        scale,
+        color,
+        segmentsWidth: 16,
+        segmentsHeight: 12
+    });
+}
+
+function cylinder(parent, position, radius, height, color) {
+    return create("a-cylinder", parent, {
+        position,
+        radius,
+        height,
+        color,
+        segmentsRadial: 20,
+        shadow: "cast: true"
+    });
+}
+
+// ПРОЦЕДУРНАЯ ТЕКСТУРА КАМНЯ
+
+function makeStoneTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#9b8060";
+    ctx.fillRect(0, 0, 256, 256);
+
+    for (let i = 0; i < 1800; i++) {
+        const shade = Math.floor(Math.random() * 75);
+        ctx.fillStyle = `rgba(${shade + 110},${shade + 85},${shade + 60},0.15)`;
+
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+
+        ctx.fillRect(x, y, Math.random() * 4 + 1, Math.random() * 4 + 1);
+    }
+
+    for (let i = 0; i < 25; i++) {
+        ctx.strokeStyle = "rgba(45,35,24,0.15)";
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * 256, Math.random() * 256);
+        ctx.lineTo(Math.random() * 256, Math.random() * 256);
+        ctx.stroke();
+    }
+
+    return canvas.toDataURL();
+}
+
+const stoneTexture = makeStoneTexture();
+
+// ПОВЕРХНОСТЬ ЗЕМЛИ
+
+create("a-plane", terrain, {
+    position: "0 -0.08 -25",
+    rotation: "-90 0 0",
+    width: 180,
+    height: 180,
+    color: "#77704d",
+    material: `src: ${stoneTexture}; repeat: 18 18; roughness: 1`,
+    shadow: "receive: true"
+});
+
+// НЕРОВНОСТИ ЛАНДШАФТА
+
+for (let i = 0; i < 55; i++) {
+    const x = (Math.random() - 0.5) * 110;
+    const z = -8 - Math.random() * 100;
+
+    const dune = sphere(
+        terrain,
+        `${x} -0.3 ${z}`,
+        `${3 + Math.random() * 5} 0.3 ${3 + Math.random() * 5}`,
+        i % 2 ? "#88764f" : "#756a49"
+    );
+}
+
+// ГОРЫ
+
+for (let i = 0; i < 12; i++) {
+    const x = (Math.random() - 0.5) * 130;
+    const z = -70 - Math.random() * 30;
+
+    create("a-cone", mountains, {
+        position: `${x} 5 ${z}`,
+        radiusBottom: 10 + Math.random() * 10,
+        radiusTop: 0.5,
+        height: 15 + Math.random() * 18,
+        color: "#77715e"
+    });
+}
+
+// ДЕРЕВЬЯ И РАСТИТЕЛЬНОСТЬ
+
+function createTree(x, z, size) {
+    const h = size * 2.4;
+
+    cylinder(
+        forest,
+        `${x} ${h / 2} ${z}`,
+        size * 0.13,
+        h,
+        "#59402b"
+    );
+
+    sphere(
+        forest,
+        `${x} ${h + size * 0.6} ${z}`,
+        `${size} ${size * 1.2} ${size}`,
+        "#315b36"
+    );
+
+    sphere(
+        forest,
+        `${x - size * 0.5} ${h + size * 0.3} ${z + size * 0.2}`,
+        `${size * 0.7} ${size * 0.8} ${size * 0.7}`,
+        "#426b3e"
+    );
+
+    sphere(
+        forest,
+        `${x + size * 0.45} ${h + size * 0.5} ${z - size * 0.2}`,
+        `${size * 0.8} ${size * 0.9} ${size * 0.8}`,
+        "#294b32"
+    );
+}
+
+for (let i = 0; i < 65; i++) {
+    const x = (Math.random() - 0.5) * 100;
+    const z = -10 - Math.random() * 85;
+
+    if (Math.abs(x) < 9 && z > -60) continue;
+
+    createTree(x, z, 1.3 + Math.random() * 1.5);
+}
+
+// КУСТЫ
+
+for (let i = 0; i < 90; i++) {
+    const x = (Math.random() - 0.5) * 90;
+    const z = -5 - Math.random() * 80;
+
+    sphere(
+        forest,
+        `${x} 0.45 ${z}`,
+        `${0.5 + Math.random()} 0.5 ${0.6 + Math.random()}`,
+        "#50633b"
+    );
+}
+
+// КАМЕННЫЕ РУИНЫ
+
+function createRuinedWall(x, z, width, height) {
+    for (let i = 0; i < width; i++) {
+        for (let j = 0; j < height; j++) {
+            if (Math.random() > 0.13) {
+                box(
+                    ruins,
+                    `${x + i * 1.05} ${0.5 + j * 0.9} ${z}`,
+                    "1 0.85 0.65",
+                    j % 2 ? "#a58c68" : "#8e7858"
+                );
+            }
+        }
+    }
+}
+
+createRuinedWall(-16, -23, 5, 4);
+createRuinedWall(11, -22, 5, 3);
+createRuinedWall(-17, -43, 6, 3);
+createRuinedWall(12, -45, 5, 4);
+
+// КОЛОННЫ ХРАМА
+
+for (let i = 0; i < 8; i++) {
+    const x = i < 4 ? -8 : 8;
+    const z = -29 - (i % 4) * 3;
+
+    cylinder(ruins, `${x} 3 ${z}`, 0.65, 6, "#c0a27a");
+
+    cylinder(ruins, `${x} 6.1 ${z}`, 0.95, 0.4, "#d2b582");
+
+    cylinder(ruins, `${x} 0.3 ${z}`, 0.95, 0.6, "#947956");
+
+    for (let j = 0; j < 5; j++) {
+        const ring = cylinder(
+            ruins,
+            `${x} ${1.3 + j * 0.95} ${z}`,
+            0.68,
+            0.08,
+            "#8e7350"
+        );
+    }
+}
+
+// СТУПЕНИ ХРАМА
+
+for (let i = 0; i < 5; i++) {
+    box(
+        ruins,
+        `0 ${0.2 + i * 0.25} ${-26 + i * 0.7}`,
+        `${12 - i * 0.8} 0.4 1.4`,
+        "#a88e67"
+    );
+}
+
+// ДЕКОРАТИВНЫЕ РЕЛЬЕФЫ НА СТЕНАХ
+
+for (let i = 0; i < 8; i++) {
+    const x = -9 + i * 2.5;
+
+    box(
+        ruins,
+        `${x} 3.8 -26.35`,
+        "0.9 1.5 0.12",
+        "#70583c"
+    );
+
+    cylinder(
+        ruins,
+        `${x} 3.8 -26.2`,
+        0.22,
+        0.08,
+        "#c1a16b"
+    );
+}
+
+// КАМЕННЫЕ ОБЛОМКИ
+
+for (let i = 0; i < 70; i++) {
+    const rock = create("a-dodecahedron", ruins, {
+        position: `${(Math.random() - 0.5) * 55} 0.4 ${-Math.random() * 75}`,
+        radius: 0.3 + Math.random() * 0.8,
+        color: "#8b795c",
+        segments: 1
+    });
+}
+
+// СОЗДАНИЕ АРТЕФАКТОВ
+
+function addArtifact(id, title, description, position, color, type) {
+    const group = document.createElement("a-entity");
+    group.setAttribute("position", position);
+    group.classList.add("interactable");
+    group.dataset.id = id;
+    group.dataset.title = title;
+    group.dataset.description = description;
+
+    if (type === "vase") {
+        create("a-cylinder", group, {
+            position: "0 0.55 0",
+            radius: 0.45,
+            radiusTop: 0.25,
+            height: 1.1,
+            color,
+            segmentsRadial: 32
+        });
+
+        create("a-cylinder", group, {
+            position: "0 1.1 0",
+            radius: 0.28,
+            radiusTop: 0.3,
+            height: 0.13,
+            color: "#b77b48"
+        });
+
+        create("a-torus", group, {
+            position: "0 0.8 0",
+            radius: 0.4,
+            radiusTubular: 0.035,
+            color: "#d6aa68"
+        });
+
+        create("a-torus", group, {
+            position: "0 0.45 0",
+            radius: 0.35,
+            radiusTubular: 0.025,
+            color: "#d6aa68"
+        });
+    }
+
+    if (type === "tablet") {
+        create("a-box", group, {
+            position: "0 0.65 0",
+            width: 0.9,
+            height: 1.3,
+            depth: 0.14,
+            color
+        });
+
+        for (let i = 0; i < 5; i++) {
+            create("a-box", group, {
+                position: `${-0.2 + (i % 2) * 0.1} ${0.3 + i * 0.16} 0.09`,
+                width: 0.35,
+                height: 0.035,
+                depth: 0.025,
+                color: "#443526"
+            });
+        }
+    }
+
+    if (type === "mask") {
+        create("a-sphere", group, {
+            position: "0 0.7 0",
+            radius: 0.55,
+            scale: "0.8 1.2 0.45",
+            color
+        });
+
+        for (const x of [-0.22, 0.22]) {
+            create("a-sphere", group, {
+                position: `${x} 0.8 0.22`,
+                radius: 0.09,
+                color: "#29231c"
+            });
+        }
+
+        create("a-box", group, {
+            position: "0 0.25 0",
+            width: 0.3,
+            height: 0.5,
+            depth: 0.1,
+            color: "#bd963f"
+        });
+    }
+
+    if (type === "compass") {
+        create("a-cylinder", group, {
+            position: "0 0.2 0",
+            radius: 0.45,
+            height: 0.12,
+            color: "#a47a40"
+        });
+
+        create("a-cone", group, {
+            position: "0 0.32 0",
+            radiusBottom: 0.12,
+            radiusTop: 0,
+            height: 0.5,
+            rotation: "0 0 0",
+            color: "#a52e22"
+        });
+    }
+
+    if (type === "coin") {
+        create("a-cylinder", group, {
+            position: "0 0.2 0",
+            radius: 0.42,
+            height: 0.12,
+            color,
+            rotation: "90 0 0"
+        });
+
+        create("a-torus", group, {
+            position: "0 0.2 0.08",
+            radius: 0.3,
+            radiusTubular: 0.035,
+            color: "#e5c47e"
+        });
+    }
+
+    if (type === "lamp") {
+        create("a-sphere", group, {
+            position: "0 0.25 0",
+            radius: 0.45,
+            scale: "1.2 0.55 0.7",
+            color
+        });
+
+        create("a-cylinder", group, {
+            position: "0 0.48 0",
+            radius: 0.12,
+            height: 0.3,
+            color: "#c58c4b"
+        });
+    }
+
+    // ОСНОВАНИЕ ЭКСПОНАТА
+    const base = create("a-cylinder", group, {
+        position: "0 -0.1 0",
+        radius: 0.85,
+        height: 0.25,
+        color: "#544633"
+    });
+
+    artifacts.appendChild(group);
+
+    group.addEventListener("click", () => {
+        if (!gameStarted) return;
+        collectArtifact(group);
+    });
+
+    return group;
+}
+
+// ПЯТЬ НАХОДОК
+
+addArtifact(
+    "vase",
+    "Древний керамический сосуд",
+    "Археологическая находка!\n\nКерамические сосуды использовались древними жителями для хранения воды, зерна, масел и продуктов. По форме и орнаменту сосудов учёные изучают торговлю и повседневную жизнь древних народов.",
+    "-4 0.2 -10",
+    "#a65d35",
+    "vase"
+);
+
+addArtifact(
+    "tablet",
+    "Каменная табличка",
+    "Археологическая находка!\n\nНа каменных табличках древние народы оставляли надписи, записи и исторические сведения. Письменность помогает исследователям узнавать о законах, правителях и жизни людей.",
+    "4 0.2 -13",
+    "#b6a17b",
+    "tablet"
+);
+
+addArtifact(
+    "mask",
+    "Погребальная маска",
+    "Археологическая находка!\n\nПогребальные маски использовались в древних погребальных обрядах. Они помогали сохранять образ умершего. Материалы и украшения масок рассказывают об искусстве и верованиях древних обществ.",
+    "-8 0.2 -35",
+    "#bd984a",
+    "mask"
+);
+
+addArtifact(
+    "coin",
+    "Древняя монета",
+    "Археологическая находка!\n\nМонеты рассказывают об экономике, торговле и политической истории древних государств. Изображения и надписи на монетах помогают определить эпоху и место их изготовления.",
+    "7 0.2 -38",
+    "#a77b3d",
+    "coin"
+);
+
+addArtifact(
+    "lamp",
+    "Масляная лампа",
+    "Археологическая находка!\n\nМасляные лампы служили источником света в домах, мастерских и храмах. В качестве топлива использовали растительное масло, а огонь поддерживался фитилём.",
+    "0 0.2 -45",
+    "#9b5738",
+    "lamp"
+);
+
+// СОБИРАНИЕ ПРЕДМЕТОВ
+
+function collectArtifact(object) {
+    const id = object.dataset.id;
+
+    if (collected.includes(id)) {
+        showMessage("Ты уже изучил эту находку.");
+        return;
+    }
+
+    collected.push(id);
+
+    document.querySelector("#infoTitle").textContent =
+        object.dataset.title;
+
+    document.querySelector("#infoText").textContent =
+        object.dataset.description;
+
+    document.querySelector("#info").style.display = "block";
+
+    document.querySelector("#count").textContent =
+        `Найдено предметов: ${collected.length} / ${total}`;
+
+    document.querySelector("#progressFill").style.width =
+        (collected.length / total * 100) + "%";
+
+    object.setAttribute("scale", "0 0 0");
+
+    if (collected.length === total) {
+        document.querySelector("#task").textContent =
+            "Задание выполнено!";
+        document.querySelector("#status").textContent =
+            "Получено достижение!";
+    } else {
+        document.querySelector("#task").textContent =
+            "Продолжай искать оставшиеся находки";
+    }
+
+    saveProgress();
+}
+
+function closeInfo() {
+    document.querySelector("#info").style.display = "none";
+
+    if (collected.length === total) {
+        document.querySelector("#infoTitle").textContent =
+            "ВЕЛИКИЙ АРХЕОЛОГ!";
+        document.querySelector("#infoText").textContent =
+            "Поздравляем! Ты обнаружил все пять археологических находок и завершил первую экспедицию. Тебе присвоено достижение «Исследователь затерянного мира».";
+        document.querySelector("#info").style.display = "block";
+    }
+}
+
+function showMessage(text) {
+    document.querySelector("#message").textContent = text;
+}
+
+// СОХРАНЕНИЕ ПРОГРЕССА
+
+function saveProgress() {
+    localStorage.setItem(
+        "lostWorldProgress",
+        JSON.stringify(collected)
+    );
+}
+
+// НАЧАЛО ИГРЫ
+
+function startGame() {
+    gameStarted = true;
+
+    document.querySelector("#intro").style.display = "none";
+
+    const camera = document.querySelector("#camera");
+    camera.components["look-controls"].yawObject.rotation.y = 0;
+
+    showMessage(
+        "Экспедиция началась! Найди пять древних предметов."
+    );
+}
+
+// ВОССТАНОВЛЕНИЕ ПРОГРЕССА
+
+try {
+    const saved = JSON.parse(
+        localStorage.getItem("lostWorldProgress") || "[]"
+    );
+
+    if (Array.isArray(saved)) {
+        collected = saved.filter(id =>
+            ["vase", "tablet", "mask", "coin", "lamp"].includes(id)
+        );
+
+        document.querySelector("#count").textContent =
+            `Найдено предметов: ${collected.length} / ${total}`;
+
+        document.querySelector("#progressFill").style.width =
+            (collected.length / total * 100) + "%";
+
+        for (const id of collected) {
+            const item = document.querySelector(
+                `[data-id="${id}"]`
+            );
+
+            if (item) item.setAttribute("scale", "0 0 0");
+        }
+    }
+} catch (e) {
+    console.log("Начинаем новую экспедицию");
+}
+
+// ВР-РЕЖИМ
+
+scene.addEventListener("enter-vr", () => {
+    showMessage("VR-экспедиция началась!");
+});
+
+scene.addEventListener("exit-vr", () => {
+    showMessage("Ты вышел из VR-режима.");
+});
+
+console.log("Археолог: Затерянный мир загружен.");
+</script>
+
+</body>
+</html>
